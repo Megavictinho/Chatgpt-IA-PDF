@@ -12,24 +12,29 @@ from langchain_openai import OpenAIEmbeddings
 
 os.environ["OPENAI_API_KEY"] = ""
 
-documentos = []
-for arquivo in os.listdir("docs"):
-    if arquivo.endswith(".pdf"):
-        pdf_path = "./docs/" + arquivo
-        loader = PyPDFLoader(pdf_path)
-        documentos.extend(loader.load())
-    elif arquivo.endswith('.docx') or arquivo.endswith('.doc'):
-        doc_path = "./docs/" + arquivo
-        loader = Docx2txtLoader(doc_path)
-        documentos.extend(loader.load())
-    elif arquivo.endswith('.txt'):
-        text_path = "./docs/" + arquivo
-        loader = TextLoader(text_path)
-        documentos.extend(loader.load())
+embedding = OpenAIEmbeddings()
 
-dividortexto = CharacterTextSplitter(chunk_size=1000, chunk_overlap=10)
-documentos = dividortexto.split_documents(documentos)
-vectordb = Chroma.from_documents(documentos, embedding=OpenAIEmbeddings(), persist_directory="./data")
+if os.path.exists("./data") and os.listdir("./data"):
+    vectordb = Chroma(persist_directory="./data", embedding_function=embedding)
+else:
+    documentos = []
+    for arquivo in os.listdir("docs"):
+        if arquivo.endswith(".pdf"):
+            pdf_path = "./docs/" + arquivo
+            loader = PyPDFLoader(pdf_path)
+            documentos.extend(loader.load())
+        elif arquivo.endswith('.docx') or arquivo.endswith('.doc'):
+            doc_path = "./docs/" + arquivo
+            loader = Docx2txtLoader(doc_path)
+            documentos.extend(loader.load())
+        elif arquivo.endswith('.txt'):
+            text_path = "./docs/" + arquivo
+            loader = TextLoader(text_path)
+            documentos.extend(loader.load())
+
+    dividortexto = CharacterTextSplitter(chunk_size=1000, chunk_overlap=10)
+    documentos = dividortexto.split_documents(documentos)
+    vectordb = Chroma.from_documents(documentos, embedding=embedding, persist_directory="./data")
 pdf_qa = ConversationalRetrievalChain.from_llm(
     ChatOpenAI(temperature=0.7, model_name='gpt-3.5-turbo'),
     retriever=vectordb.as_retriever(search_kwargs={'k': 6}),
