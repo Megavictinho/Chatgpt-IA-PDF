@@ -1,7 +1,7 @@
 import os
 import sys
 from langchain.chains import ConversationalRetrievalChain
-from langchain.text_splitter import CharacterTextSplitter
+from langchain_text_splitters import CharacterTextSplitter
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_community.document_loaders import Docx2txtLoader
 from langchain_community.document_loaders import TextLoader
@@ -12,24 +12,28 @@ from langchain_openai import OpenAIEmbeddings
 
 os.environ["OPENAI_API_KEY"] = ""
 
-documentos = []
+dividortexto = CharacterTextSplitter(chunk_size=1000, chunk_overlap=10)
+embedding_function = OpenAIEmbeddings()
+vectordb = Chroma(embedding_function=embedding_function, persist_directory="./data")
+
 for arquivo in os.listdir("docs"):
+    temp_docs = []
     if arquivo.endswith(".pdf"):
         pdf_path = "./docs/" + arquivo
         loader = PyPDFLoader(pdf_path)
-        documentos.extend(loader.load())
+        temp_docs = loader.load()
     elif arquivo.endswith('.docx') or arquivo.endswith('.doc'):
         doc_path = "./docs/" + arquivo
         loader = Docx2txtLoader(doc_path)
-        documentos.extend(loader.load())
+        temp_docs = loader.load()
     elif arquivo.endswith('.txt'):
         text_path = "./docs/" + arquivo
         loader = TextLoader(text_path)
-        documentos.extend(loader.load())
+        temp_docs = loader.load()
 
-dividortexto = CharacterTextSplitter(chunk_size=1000, chunk_overlap=10)
-documentos = dividortexto.split_documents(documentos)
-vectordb = Chroma.from_documents(documentos, embedding=OpenAIEmbeddings(), persist_directory="./data")
+    if temp_docs:
+        chunks = dividortexto.split_documents(temp_docs)
+        vectordb.add_documents(chunks)
 pdf_qa = ConversationalRetrievalChain.from_llm(
     ChatOpenAI(temperature=0.7, model_name='gpt-3.5-turbo'),
     retriever=vectordb.as_retriever(search_kwargs={'k': 6}),
